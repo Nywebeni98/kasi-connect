@@ -34,6 +34,18 @@ const hasInvalidStoreUrl = Boolean(
   (configuredAppStoreUrl && !appStoreUrl),
 )
 
+async function requestGoogleOAuthRedirect() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Connect your Supabase project first to sign in with Google.')
+  }
+
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin },
+  })
+  if (error) throw error
+}
+
 const iconContent = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
   pin: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
@@ -177,11 +189,7 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
     setMessage('')
 
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: window.location.origin },
-      })
-      if (error) throw error
+      await requestGoogleOAuthRedirect()
     } catch (error) {
       setMessage(error.message || 'Google sign-in could not be started. Please try again.')
       setBusy(false)
@@ -234,6 +242,7 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
         <p className="dialog-intro">
           {mode === 'signup' ? 'Create an account to connect with your neighbourhood.' : 'Sign in to manage your KasiConnect account.'}
         </p>
+        {/* Google sign-in is available in both the sign-in and create-account dialogs. */}
         <button className="google-auth-button" type="button" onClick={handleGoogleSignIn} disabled={busy}>
           <svg className="google-auth-icon" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.73 9.5 24 9.5Z" />
@@ -396,6 +405,7 @@ function App() {
   const [listings, setListings] = useState([])
   const [searchStatus, setSearchStatus] = useState('idle')
   const [notice, setNotice] = useState('')
+  const [googleSignInBusy, setGoogleSignInBusy] = useState(false)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -462,6 +472,19 @@ function App() {
     const { error } = await supabase.auth.signOut()
     if (error) setNotice(`Could not sign out: ${error.message}`)
     else setUser(null)
+  }
+
+  async function handleHeaderGoogleSignIn() {
+    setMenuOpen(false)
+    setGoogleSignInBusy(true)
+    setNotice('')
+
+    try {
+      await requestGoogleOAuthRedirect()
+    } catch (error) {
+      setNotice(error.message || 'Google sign-in could not be started. Please try again.')
+      setGoogleSignInBusy(false)
+    }
   }
 
   function handleAuthSuccess(signedInUser) {
@@ -531,7 +554,10 @@ function App() {
               Sign out
             </button>
           ) : (
-            <button className="sign-in-link" type="button" onClick={() => { setMenuOpen(false); openAuth('signin') }}>Sign in</button>
+            // Header sign-in starts Google OAuth directly.
+            <button className="sign-in-link" type="button" onClick={handleHeaderGoogleSignIn} disabled={googleSignInBusy}>
+              {googleSignInBusy ? 'Connecting to Google…' : 'Sign in'}
+            </button>
           )}
         </nav>
       </header>
