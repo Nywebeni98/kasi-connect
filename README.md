@@ -27,11 +27,20 @@ VITE_SUPABASE_ANON_KEY
 
 Use the Supabase Project URL and publishable/anon key. These are browser-visible settings; never set a service-role key. Trigger a new deploy after adding the variables. Run the Supabase migrations listed below before enabling community features.
 
+### Enable Continue with Google
+
+The sign-in and sign-up dialogs use Supabase OAuth with Google and return visitors to the current site origin. Configure the provider in Supabase before testing:
+
+1. In **Supabase → Authentication → Providers → Google**, enable Google and enter the OAuth client ID and client secret from Google Cloud.
+2. In Google Cloud, add the callback URL shown by Supabase's Google provider settings to the OAuth client's **Authorized redirect URIs**. This callback is the Supabase Auth callback URL, not the Netlify site URL.
+3. In **Supabase → Authentication → URL Configuration**, set the Site URL to your production Netlify URL and add your local development URL and production URL to the redirect URL allow list (for example `http://localhost:5173` and `https://YOUR-SITE.netlify.app`).
+4. Test Google sign-in on both the deployed site and local site. Netlify preview domains also need to be on the Supabase redirect allow list if you use them.
+
 ## Add your Supabase links and keys
 
 1. Create a Supabase project.
 2. In **Project Settings → API**, copy the **Project URL** and the **publishable key** (or legacy `anon` key).
-3. Paste them into `kasiconnect-app/.env.local`:
+3. Paste them into the project-root `.env.local`:
 
    ```dotenv
    VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
