@@ -34,6 +34,7 @@ const hasInvalidStoreUrl = Boolean(
   (configuredAppStoreUrl && !appStoreUrl),
 )
 
+// Starts Supabase's Google OAuth flow; the browser is redirected to Google and back to this app.
 async function requestGoogleOAuthRedirect() {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Connect your Supabase project first to sign in with Google.')
@@ -41,6 +42,7 @@ async function requestGoogleOAuthRedirect() {
 
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
+    // Supabase must allow this app origin as an OAuth redirect URL.
     options: { redirectTo: window.location.origin },
   })
   if (error) throw error
@@ -242,7 +244,7 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
         <p className="dialog-intro">
           {mode === 'signup' ? 'Create an account to connect with your neighbourhood.' : 'Sign in to manage your KasiConnect account.'}
         </p>
-        {/* Google sign-in is available in both the sign-in and create-account dialogs. */}
+        {/* The dialog offers Google OAuth as an alternative to the email/password form below. */}
         <button className="google-auth-button" type="button" onClick={handleGoogleSignIn} disabled={busy}>
           <svg className="google-auth-icon" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.73 9.5 24 9.5Z" />
@@ -554,7 +556,7 @@ function App() {
               Sign out
             </button>
           ) : (
-            // Header sign-in starts Google OAuth directly.
+            // This header action intentionally redirects to Google instead of opening the auth dialog.
             <button className="sign-in-link" type="button" onClick={handleHeaderGoogleSignIn} disabled={googleSignInBusy}>
               {googleSignInBusy ? 'Connecting to Google…' : 'Sign in'}
             </button>
