@@ -22,10 +22,10 @@ In **Site configuration → Environment variables**, add:
 
 ```text
 VITE_SUPABASE_URL
-VITE_SUPABASE_ANON_KEY
+VITE_SUPABASE_PUBLISHABLE_KEY
 ```
 
-Use the Supabase Project URL and publishable/anon key. These are browser-visible settings; never set a service-role key. Trigger a new deploy after adding the variables. Run the Supabase migrations listed below before enabling community features.
+Use the Project URL and publishable key shown in Supabase **Project Settings → API Keys**. For older projects, `VITE_SUPABASE_ANON_KEY` is also supported as an alternative to `VITE_SUPABASE_PUBLISHABLE_KEY`. These keys are browser-visible; never set a Supabase secret/service-role key. Netlify injects these variables during the Vite build, so redeploy after adding or changing them. Run the Supabase migrations listed below before enabling community features.
 
 ### Enable Continue with Google
 
@@ -44,10 +44,10 @@ The sign-in and sign-up dialogs use Supabase OAuth with Google and return visito
 
    ```dotenv
    VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-   VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_PUBLISHABLE_OR_ANON_KEY
+   VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLIC_PUBLISHABLE_KEY
    ```
 
-   `src/lib/supabase.js` reads these values. Restart `npm run dev` after editing the file.
+   `src/lib/supabase.js` reads these values. It also accepts `VITE_SUPABASE_ANON_KEY` for older projects. Restart `npm run dev` after editing the file.
 4. In the Supabase **SQL Editor**, run both migrations in order:
    - `supabase/migrations/202612030001_initial_schema.sql`
    - `supabase/migrations/202612050001_community_profiles_and_sharing.sql`
