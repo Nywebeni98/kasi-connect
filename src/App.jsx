@@ -11,6 +11,42 @@ const categories = [
   { kind: 'job', label: 'Jobs & opportunities', icon: 'briefcase' },
 ]
 
+const featuredBusinesses = [
+  {
+    name: 'Fat Cook',
+    category: 'Food & takeaway',
+    image: '/businesses/fat-cook-menu.jpeg',
+    imageAlt: 'Fat Cook menu with gwinya, stew meat, kota, tea and coffee',
+    description: 'Gwinya, stew meat, kota, tea and coffee. See the flyer for the menu and prices.',
+    contacts: [{ label: 'Call to order', value: '082 420 6517', href: 'tel:+27824206517' }],
+  },
+  {
+    name: 'Hlathi Home Electrical Repairs',
+    category: 'Electrical repairs & installations',
+    image: '/businesses/hlathi-electrical-repairs.png',
+    imageAlt: 'Hlathi Home Electrical Repairs services and contact numbers',
+    description: 'Appliance repairs and home electrical installations, including geysers, wiring, cameras, gate motors, alarms and prepaid meters.',
+    contacts: [
+      { label: 'WhatsApp', value: '082 406 517' },
+      { label: 'Call', value: '079 156 2515', href: 'tel:+27791562515' },
+      { label: 'Call', value: '073 879 1257', href: 'tel:+27738791257' },
+    ],
+  },
+  {
+    name: 'Be Smart Tutorials',
+    category: 'Tutoring',
+    image: '/businesses/be-smart-tutorials.png',
+    imageAlt: 'Be Smart Tutorials flyer with school subjects, tutoring rates and contact details',
+    description: 'Tutoring for all grades and school subjects, including matric upgrades and one-on-one in-person or online lessons.',
+    location: 'Ilitha Park, Khayelitsha',
+    contacts: [
+      { label: 'Call', value: '079 512 3150', href: 'tel:+27795123150' },
+      { label: 'Call', value: '082 621 8660', href: 'tel:+27826218660' },
+      { label: 'Email', value: 'besmarttechnow@gmail.com', href: 'mailto:besmarttechnow@gmail.com' },
+    ],
+  },
+]
+
 // Add each official store listing URL in .env.local after the native apps are published.
 // The hostname check prevents accidentally linking to an unofficial download page.
 const configuredPlayUrl = import.meta.env.VITE_GOOGLE_PLAY_URL?.trim() ?? ''
@@ -181,12 +217,48 @@ function ListingCard({ listing }) {
   )
 }
 
+function FeaturedBusinessCard({ business }) {
+  return (
+    <article className="featured-business-card">
+      <a
+        className="featured-business-flyer"
+        href={business.image}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`View flyer for ${business.name}`}
+      >
+        <img src={business.image} alt={business.imageAlt} loading="lazy" />
+      </a>
+      <div className="featured-business-copy">
+        <p className="listing-category">{business.category}</p>
+        <h3>{business.name}</h3>
+        <p className="listing-description">{business.description}</p>
+        {business.location && <p className="listing-location"><Icon name="pin" size={15} />{business.location}</p>}
+        <div className="featured-business-contacts">
+          {business.contacts.map((contact) => contact.href ? (
+            <a key={`${contact.label}-${contact.value}`} href={contact.href}>
+              {contact.label}: {contact.value}
+            </a>
+          ) : (
+            <span key={`${contact.label}-${contact.value}`}>{contact.label}: {contact.value}</span>
+          ))}
+        </div>
+      </div>
+    </article>
+  )
+}
+
 function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function handleGoogleSignIn() {
+    if (!isSupabaseConfigured) {
+      setMessage('Google sign-in is not configured on this site. Add the Supabase URL and public key in Netlify, then redeploy.')
+      return
+    }
+
     setBusy(true)
     setMessage('')
 
@@ -200,6 +272,11 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (!isSupabaseConfigured || !supabase) {
+      setMessage('Sign-in is not configured on this site. Add the Supabase URL and public key in Netlify, then redeploy.')
+      return
+    }
+
     setBusy(true)
     setMessage('')
 
@@ -245,6 +322,11 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
           {mode === 'signup' ? 'Create an account to connect with your neighbourhood.' : 'Sign in to manage your KasiConnect account.'}
         </p>
         {/* The dialog offers Google OAuth as an alternative to the email/password form below. */}
+        {!isSupabaseConfigured && (
+          <p className="form-message" role="status">
+            Sign-in is not configured on this site yet. Add the Supabase URL and public key in Netlify, then redeploy.
+          </p>
+        )}
         <button className="google-auth-button" type="button" onClick={handleGoogleSignIn} disabled={busy}>
           <svg className="google-auth-icon" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.73 9.5 24 9.5Z" />
@@ -289,7 +371,7 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
             />
           </label>
           {message && <p className="form-message" role="status">{message}</p>}
-          <button className="button button-primary button-wide" type="submit" disabled={busy}>
+          <button className="button button-primary button-wide" type="submit" disabled={busy || !isSupabaseConfigured}>
             {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
           </button>
         </form>
@@ -407,7 +489,6 @@ function App() {
   const [listings, setListings] = useState([])
   const [searchStatus, setSearchStatus] = useState('idle')
   const [notice, setNotice] = useState('')
-  const [googleSignInBusy, setGoogleSignInBusy] = useState(false)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -476,19 +557,6 @@ function App() {
     else setUser(null)
   }
 
-  async function handleHeaderGoogleSignIn() {
-    setMenuOpen(false)
-    setGoogleSignInBusy(true)
-    setNotice('')
-
-    try {
-      await requestGoogleOAuthRedirect()
-    } catch (error) {
-      setNotice(error.message || 'Google sign-in could not be started. Please try again.')
-      setGoogleSignInBusy(false)
-    }
-  }
-
   function handleAuthSuccess(signedInUser) {
     setUser(signedInUser)
     setAuthMode(null)
@@ -506,11 +574,6 @@ function App() {
   }
 
   function openAuth(mode) {
-    if (!isSupabaseConfigured) {
-      setNotice('Connect Supabase first to enable accounts. See the setup guide below.')
-      document.getElementById('setup')?.scrollIntoView({ behavior: 'smooth' })
-      return
-    }
     setAuthMode(mode)
   }
 
@@ -556,9 +619,8 @@ function App() {
               Sign out
             </button>
           ) : (
-            // This header action intentionally redirects to Google instead of opening the auth dialog.
-            <button className="sign-in-link" type="button" onClick={handleHeaderGoogleSignIn} disabled={googleSignInBusy}>
-              {googleSignInBusy ? 'Connecting to Google…' : 'Sign in'}
+            <button className="sign-in-link" type="button" onClick={() => { setMenuOpen(false); openAuth('signin') }}>
+              Sign in
             </button>
           )}
         </nav>
@@ -603,6 +665,19 @@ function App() {
             <div className="art-stamp"><Icon name="spark" size={24} /><span>Find it<br />close to home</span></div>
           </div>
           <div className="hero-bottom-note"><span>01</span><span className="note-line" /><span>THE LOCAL WAY TO FIND MORE</span></div>
+        </section>
+
+        <section className="featured-businesses" aria-labelledby="featured-businesses-title">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">SUPPORT YOUR COMMUNITY</span>
+              <h2 id="featured-businesses-title">Local businesses</h2>
+            </div>
+            <p>Discover food, home repair and tutoring services shared by local businesses.</p>
+          </div>
+          <div className="featured-business-grid">
+            {featuredBusinesses.map((business) => <FeaturedBusinessCard key={business.name} business={business} />)}
+          </div>
         </section>
 
         {isSupabaseConfigured ? (

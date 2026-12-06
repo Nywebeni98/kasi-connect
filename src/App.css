@@ -778,6 +778,72 @@
   font-weight: 750;
 }
 
+.featured-businesses {
+  width: min(1120px, calc(100% - 64px));
+  margin: 82px auto 0;
+  scroll-margin-top: 30px;
+}
+
+.featured-business-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.featured-business-card {
+  overflow: hidden;
+  border: 1px solid #e9e7df;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.featured-business-flyer {
+  height: 205px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #f0efe9;
+}
+
+.featured-business-flyer img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.featured-business-copy {
+  padding: 15px;
+}
+
+.featured-business-copy h3 {
+  margin: 0;
+  color: var(--green);
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.featured-business-contacts {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  font-size: 11px;
+}
+
+.featured-business-contacts a {
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.featured-business-contacts a:hover {
+  text-decoration: underline;
+}
+
+.featured-business-contacts span {
+  color: var(--text-muted);
+}
+
 .category-section {
   padding-top: 97px;
   scroll-margin-top: 30px;
@@ -1282,10 +1348,15 @@
 
   .search-section,
   .results-section,
+  .featured-businesses,
   .category-section,
   .setup-section,
   .site-footer {
     width: calc(100% - 56px);
+  }
+
+  .featured-business-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .category-grid {
@@ -1471,6 +1542,7 @@
 
   .search-section,
   .results-section,
+  .featured-businesses,
   .category-section,
   .setup-section,
   .site-footer {
@@ -1559,6 +1631,14 @@
   }
 
   .listing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .featured-businesses {
+    width: calc(100% - 28px);
+  }
+
+  .featured-business-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1972,6 +2052,7 @@
 .app-shell[data-theme='dark'] .search-box,
 .app-shell[data-theme='dark'] .category-chip,
 .app-shell[data-theme='dark'] .listing-card,
+.app-shell[data-theme='dark'] .featured-business-card,
 .app-shell[data-theme='dark'] .dialog,
 .app-shell[data-theme='dark'] .main-nav {
   border-color: rgba(226, 187, 88, 0.25);
@@ -2048,6 +2129,15 @@
 .app-shell[data-theme='dark'] .listing-art {
   background: #1a4937;
   color: var(--gold);
+}
+
+.app-shell[data-theme='dark'] .featured-business-flyer {
+  background: #20372d;
+}
+
+.app-shell[data-theme='dark'] .featured-business-copy h3,
+.app-shell[data-theme='dark'] .featured-business-contacts a {
+  color: var(--ink);
 }
 
 .app-shell[data-theme='dark'] .listing-art-property,
