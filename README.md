@@ -48,11 +48,14 @@ The sign-in and sign-up dialogs use Supabase OAuth with Google and return visito
    ```
 
    `src/lib/supabase.js` reads these values. It also accepts `VITE_SUPABASE_ANON_KEY` for older projects. Restart `npm run dev` after editing the file.
-4. In the Supabase **SQL Editor**, run both migrations in order:
+4. In the Supabase **SQL Editor**, run the migrations in order:
    - `supabase/migrations/202612030001_initial_schema.sql`
    - `supabase/migrations/202612050001_community_profiles_and_sharing.sql`
+   - `supabase/migrations/202612060001_business_directory_and_portfolios.sql`
 
    The second migration adds personal and additional profiles, follows, posts, private attachments, likes, threaded comments, saves, blocks, reports, notifications, business verification requests, announcements, and a private CV document bucket. It creates the profile-image and private-attachment Storage buckets and applies row-level security. Existing accounts receive a personal community profile when the migration runs; new accounts receive one automatically.
+
+   The business directory migration adds the curated business portfolio table, seeds the current directory and new flyer businesses without replacing existing rows, and makes published profiles publicly readable under RLS. Business profile pages read their details from Supabase using unique slugs; approved marketplace business listings can also open an ID-based portfolio page. Do not rerun SQL manually if the migration has already been applied.
 5. In **Authentication → URL Configuration**, set the local site URL to `http://localhost:5173` while developing. Configure your deployed URL before launch.
 
 The Project URL and publishable/anon key are intended for browser use. Row Level Security is enabled by the migration. **Never put a Supabase service-role/secret key, database password or PostgreSQL connection string in this React app or any `VITE_` variable.** Vite exposes `VITE_` values to every browser user.
@@ -82,6 +85,7 @@ The current app uses Supabase directly as its backend; there is no separate API 
 
 - Responsive KasiConnect homepage using both supplied logo variants and the brand palette (deep green and gold).
 - Search approved listings by keywords, town/city and listing type.
+- Curated business directory with shareable, Supabase-backed portfolio pages, services, galleries and available contact links.
 - Email sign-up and sign-in using Supabase Auth.
 - Authenticated users can submit business, property, service, item and job listings. New listings are private to their owner until an administrator approves them.
 - Row-level security lets users manage their own listings and prevents users from approving their own submissions.

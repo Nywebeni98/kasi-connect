@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import CommunityHub from './Community'
+import BusinessDirectory, { BusinessPortfolio } from './BusinessDirectory'
 import './App.css'
 
 const categories = [
@@ -9,42 +10,6 @@ const categories = [
   { kind: 'service', label: 'Services', icon: 'tools' },
   { kind: 'item', label: 'Buy & sell', icon: 'bag' },
   { kind: 'job', label: 'Jobs & opportunities', icon: 'briefcase' },
-]
-
-const featuredBusinesses = [
-  {
-    name: 'Fat Cook',
-    category: 'Food & takeaway',
-    image: '/businesses/fat-cook-menu.jpeg',
-    imageAlt: 'Fat Cook menu with gwinya, stew meat, kota, tea and coffee',
-    description: 'Gwinya, stew meat, kota, tea and coffee. See the flyer for the menu and prices.',
-    contacts: [{ label: 'Call to order', value: '082 420 6517', href: 'tel:+27824206517' }],
-  },
-  {
-    name: 'Hlathi Home Electrical Repairs',
-    category: 'Electrical repairs & installations',
-    image: '/businesses/hlathi-electrical-repairs.png',
-    imageAlt: 'Hlathi Home Electrical Repairs services and contact numbers',
-    description: 'Appliance repairs and home electrical installations, including geysers, wiring, cameras, gate motors, alarms and prepaid meters.',
-    contacts: [
-      { label: 'WhatsApp', value: '082 406 517' },
-      { label: 'Call', value: '079 156 2515', href: 'tel:+27791562515' },
-      { label: 'Call', value: '073 879 1257', href: 'tel:+27738791257' },
-    ],
-  },
-  {
-    name: 'Be Smart Tutorials',
-    category: 'Tutoring',
-    image: '/businesses/be-smart-tutorials.png',
-    imageAlt: 'Be Smart Tutorials flyer with school subjects, tutoring rates and contact details',
-    description: 'Tutoring for all grades and school subjects, including matric upgrades and one-on-one in-person or online lessons.',
-    location: 'Ilitha Park, Khayelitsha',
-    contacts: [
-      { label: 'Call', value: '079 512 3150', href: 'tel:+27795123150' },
-      { label: 'Call', value: '082 621 8660', href: 'tel:+27826218660' },
-      { label: 'Email', value: 'besmarttechnow@gmail.com', href: 'mailto:besmarttechnow@gmail.com' },
-    ],
-  },
 ]
 
 // Add each official store listing URL in .env.local after the native apps are published.
@@ -191,7 +156,7 @@ function ListingCard({ listing }) {
   const icon = categories.find((category) => category.kind === listing.kind)?.icon ?? 'spark'
   const location = [listing.suburb, listing.city].filter(Boolean).join(', ')
 
-  return (
+  const card = (
     <article className="listing-card">
       <div className={`listing-art listing-art-${listing.kind}`}>
         {listing.image_url ? (
@@ -215,37 +180,12 @@ function ListingCard({ listing }) {
       </div>
     </article>
   )
-}
 
-function FeaturedBusinessCard({ business }) {
-  return (
-    <article className="featured-business-card">
-      <a
-        className="featured-business-flyer"
-        href={business.image}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`View flyer for ${business.name}`}
-      >
-        <img src={business.image} alt={business.imageAlt} loading="lazy" />
-      </a>
-      <div className="featured-business-copy">
-        <p className="listing-category">{business.category}</p>
-        <h3>{business.name}</h3>
-        <p className="listing-description">{business.description}</p>
-        {business.location && <p className="listing-location"><Icon name="pin" size={15} />{business.location}</p>}
-        <div className="featured-business-contacts">
-          {business.contacts.map((contact) => contact.href ? (
-            <a key={`${contact.label}-${contact.value}`} href={contact.href}>
-              {contact.label}: {contact.value}
-            </a>
-          ) : (
-            <span key={`${contact.label}-${contact.value}`}>{contact.label}: {contact.value}</span>
-          ))}
-        </div>
-      </div>
-    </article>
-  )
+  return listing.kind === 'business' ? (
+    <a className="business-listing-link" href={`/businesses/listing-${listing.id}`} aria-label={`View ${listing.title} business portfolio`}>
+      {card}
+    </a>
+  ) : card
 }
 
 function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
@@ -582,6 +522,11 @@ function App() {
     setNotice('Your listing was submitted for review. It will appear after it is approved.')
   }
 
+  const portfolioRoute = window.location.pathname.match(/^\/businesses\/([^/]+)\/?$/)
+  if (portfolioRoute) {
+    return <BusinessPortfolio slug={portfolioRoute[1]} theme={theme} />
+  }
+
   return (
     <div className="app-shell" data-theme={theme}>
       <header className="site-header">
@@ -667,18 +612,7 @@ function App() {
           <div className="hero-bottom-note"><span>01</span><span className="note-line" /><span>THE LOCAL WAY TO FIND MORE</span></div>
         </section>
 
-        <section className="featured-businesses" aria-labelledby="featured-businesses-title">
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">SUPPORT YOUR COMMUNITY</span>
-              <h2 id="featured-businesses-title">Local businesses</h2>
-            </div>
-            <p>Discover food, home repair and tutoring services shared by local businesses.</p>
-          </div>
-          <div className="featured-business-grid">
-            {featuredBusinesses.map((business) => <FeaturedBusinessCard key={business.name} business={business} />)}
-          </div>
-        </section>
+        <BusinessDirectory />
 
         {isSupabaseConfigured ? (
           <CommunityHub
@@ -862,7 +796,7 @@ function App() {
             <article className="setup-card">
               <span className="setup-number">03</span>
               <h3>Apply the schema</h3>
-              <p>Run both SQL migrations in order to create the marketplace and community tables, private attachment storage and row-level security.</p>
+              <p>Run the SQL migrations in order to create the marketplace, community and business portfolio tables with row-level security.</p>
               <code>supabase/migrations/</code>
             </article>
           </div>
