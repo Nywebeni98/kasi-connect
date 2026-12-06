@@ -381,20 +381,24 @@ function BusinessDetails({ business }) {
 }
 
 export function BusinessPortfolio({ slug, theme }) {
-  const [business, setBusiness] = useState(null)
-  const [status, setStatus] = useState('loading')
+  const localBusiness = fallbackBusinesses.find((item) => item.slug === slug) ?? null
+  const [business, setBusiness] = useState(localBusiness)
+  const [status, setStatus] = useState(localBusiness ? 'ready' : 'loading')
   const [error, setError] = useState('')
 
   useEffect(() => {
     let active = true
     async function loadBusiness() {
+      const listingId = slug.startsWith('listing-') ? slug.slice('listing-'.length) : null
+      const savedBusiness = fallbackBusinesses.find((item) => item.slug === slug)
+      if (!listingId && savedBusiness) return
+
       if (!isSupabaseConfigured || !supabase) {
         setError('Connect Supabase and apply the business directory migration to load this portfolio.')
         setStatus('error')
         return
       }
 
-      const listingId = slug.startsWith('listing-') ? slug.slice('listing-'.length) : null
       let response
       if (listingId) {
         response = await supabase
