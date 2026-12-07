@@ -163,6 +163,12 @@
   font-size: 12px;
 }
 
+.admin-nav-link {
+  color: var(--green);
+  font-weight: 750;
+  white-space: nowrap;
+}
+
 .mobile-menu-button {
   display: none !important;
 }

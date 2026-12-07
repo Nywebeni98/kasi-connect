@@ -878,6 +878,7 @@ function App() {
               Sign in
             </button>
           )}
+          <a className="admin-nav-link" href="/admin" onClick={() => setMenuOpen(false)}>Admin sign in</a>
         </nav>
       </header>
 
@@ -921,27 +922,6 @@ function App() {
           </div>
           <div className="hero-bottom-note"><span>01</span><span className="note-line" /><span>THE LOCAL WAY TO FIND MORE</span></div>
         </section>
-
-        <BusinessDirectory />
-
-        {isSupabaseConfigured ? (
-          <CommunityHub
-            user={user}
-            onSignIn={openAuth}
-            onNotice={setNotice}
-          />
-        ) : (
-          <section className="community-section community-setup-prompt" id="community-feed">
-            <div className="community-heading">
-              <div>
-                <span className="community-eyebrow">YOUR PEOPLE, YOUR PLACE</span>
-                <h2>Community feed</h2>
-                <p>Connect Supabase and apply the community migration to enable profiles, sharing and attachments.</p>
-              </div>
-              <a className="button button-outline" href="#setup">View setup guide <Icon name="arrow" size={17} /></a>
-            </div>
-          </section>
-        )}
 
         <section className="search-section" id="explore" aria-labelledby="search-title">
           <div className="section-heading search-heading">
@@ -1022,6 +1002,27 @@ function App() {
             </>
           )}
         </section>
+
+        <BusinessDirectory />
+
+        {isSupabaseConfigured ? (
+          <CommunityHub
+            user={user}
+            onSignIn={openAuth}
+            onNotice={setNotice}
+          />
+        ) : (
+          <section className="community-section community-setup-prompt" id="community-feed">
+            <div className="community-heading">
+              <div>
+                <span className="community-eyebrow">YOUR PEOPLE, YOUR PLACE</span>
+                <h2>Community feed</h2>
+                <p>Connect Supabase and apply the community migration to enable profiles, sharing and attachments.</p>
+              </div>
+              <a className="button button-outline" href="#setup">View setup guide <Icon name="arrow" size={17} /></a>
+            </div>
+          </section>
+        )}
 
         <section className="category-section" id="community">
           <div className="section-heading">
