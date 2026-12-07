@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
+import { useAdminAuthorization } from './useAdminAuthorization'
 import './Community.css'
 
 const attachmentAccept = 'image/jpeg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,video/mp4'
@@ -47,6 +48,7 @@ async function hydrateProfile(profile) {
 }
 
 function CommunityHub({ user, onSignIn, onNotice }) {
+  const adminAuthorization = useAdminAuthorization(user)
   const [profiles, setProfiles] = useState([])
   const [activeProfileId, setActiveProfileId] = useState('')
   const [followingProfileIds, setFollowingProfileIds] = useState([])
@@ -995,14 +997,17 @@ function CommunityHub({ user, onSignIn, onNotice }) {
             {activeProfile?.profile_type === 'business' && (
               <BusinessVerificationRequest key={activeProfile.id} profile={activeProfile} userId={user.id} />
             )}
-            <CommunityAnnouncements user={user} />
+            <CommunityAnnouncements user={user} isAdmin={adminAuthorization.status === 'authorized'} />
             {user && (
               <div className="sidebar-extra-card">
                 <h3>Notifications</h3>
                 <NotificationSummary userId={user.id} />
               </div>
             )}
-            {user?.app_metadata?.role === 'admin' && <AdminModeration />}
+            {user?.app_metadata?.role === 'admin' && adminAuthorization.status === 'error' && (
+              <p className="notification-error" role="alert">Could not verify administrator access: {adminAuthorization.error}</p>
+            )}
+            {adminAuthorization.status === 'authorized' && <AdminModeration />}
           </aside>
         </div>
       )}
@@ -1214,8 +1219,7 @@ function BusinessVerificationRequest({ profile, userId }) {
   )
 }
 
-function CommunityAnnouncements({ user }) {
-  const isAdmin = user?.app_metadata?.role === 'admin'
+function CommunityAnnouncements({ user, isAdmin }) {
   const [announcements, setAnnouncements] = useState([])
   const [form, setForm] = useState({ title: '', body: '', community: '' })
   const [error, setError] = useState('')

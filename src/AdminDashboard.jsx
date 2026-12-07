@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { useAdminAuthorization } from './useAdminAuthorization'
 import './AdminDashboard.css'
 
 function formatDate(value) {
@@ -397,19 +398,33 @@ function ModerationWorkspace({ user, onSignOut }) {
 }
 
 export default function AdminDashboard({ user, authReady, onSignOut }) {
+  const authorization = useAdminAuthorization(user)
+
   if (!authReady) {
     return <main className="admin-page"><p className="admin-empty">Checking administrator session…</p></main>
   }
 
   if (!user) return <AdminLogin />
 
-  if (user.app_metadata?.role !== 'admin') {
+  if (authorization.status === 'checking') {
+    return <main className="admin-page"><p className="admin-empty">Verifying administrator session…</p></main>
+  }
+
+  if (authorization.status !== 'authorized') {
+    const message = authorization.status === 'password-required'
+      ? 'Administrator access requires signing in with email and password. Google OAuth sessions are not accepted.'
+      : authorization.status === 'error'
+        ? `Could not verify administrator access: ${authorization.error}`
+        : authorization.status === 'invalid-session'
+          ? 'The verified session does not match the signed-in account. Sign out and try again.'
+          : 'This account does not have the administrator role.'
+
     return (
       <main className="admin-page">
         <section className="admin-login-card">
           <span className="admin-eyebrow">ACCESS RESTRICTED</span>
           <h1>Administrator access required</h1>
-          <p>This account is signed in, but it does not have the administrator role.</p>
+          <p>{message}</p>
           <button type="button" onClick={onSignOut}>Sign out</button>
           <a className="admin-back-link" href="/">Back to KasiConnect</a>
         </section>
