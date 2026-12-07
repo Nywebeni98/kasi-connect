@@ -158,6 +158,32 @@
   line-height: 1.55;
 }
 
+.post-title-field {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.post-title-field span {
+  display: inline;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.post-title-field input {
+  width: 100%;
+  min-height: 39px;
+  padding: 9px 10px;
+  border: 1px solid #e7e5dd;
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--surface-muted);
+  font-size: 12px;
+}
+
 .composer-controls,
 .composer-tools,
 .feed-filters,
@@ -253,6 +279,18 @@
   object-fit: cover;
 }
 
+.attachment-preview > input {
+  width: calc(100% - 10px);
+  min-height: 30px;
+  margin: 5px;
+  padding: 5px 6px;
+  border: 1px solid #e7e5dd;
+  border-radius: 3px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 10px;
+}
+
 .attachment-preview > button {
   width: 24px;
   height: 24px;
@@ -336,6 +374,19 @@
   gap: 10px;
 }
 
+.community-post-title {
+  margin: 13px 0 4px;
+  color: var(--green);
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.community-post-neighbourhood {
+  margin: 2px 0 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .post-author {
   min-width: 0;
   display: flex;
@@ -401,6 +452,14 @@
   max-height: 360px;
   display: block;
   object-fit: cover;
+}
+
+.post-attachments > a:not(.document-card) small {
+  display: block;
+  padding: 6px 8px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 .document-card {
@@ -506,6 +565,133 @@
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.submission-confirmation,
+.submission-status-panel {
+  margin-bottom: 15px;
+  padding: 16px;
+  border: 1px solid #d5e5d7;
+  border-radius: 6px;
+  color: #234c36;
+  background: #f0f7f0;
+}
+
+.submission-confirmation strong {
+  font-size: 14px;
+}
+
+.submission-confirmation p,
+.submission-status-panel > p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.submission-status-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+
+.submission-status-heading h3 {
+  margin: 0;
+  color: var(--green);
+  font-size: 14px;
+}
+
+.submission-status-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 11px 0;
+  border-top: 1px solid #dce8dc;
+}
+
+.submission-status-row > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.submission-status-row strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.submission-status-row small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.submission-rejection-reason {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #873e34;
+  font-size: 11px;
+}
+
+.moderation-status {
+  width: fit-content;
+  align-self: start;
+  padding: 4px 8px;
+  border-radius: 16px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.moderation-status-pending {
+  color: #785b11;
+  background: #fff3cc;
+}
+
+.moderation-status-approved {
+  color: #1d663d;
+  background: #ddf1e2;
+}
+
+.moderation-status-rejected {
+  color: #873e34;
+  background: #fbe2dc;
+}
+
+.submission-confirmation p:last-child {
+  margin-bottom: 0;
+}
+
+.notification-item {
+  display: grid;
+  gap: 5px;
+  padding: 10px 0;
+  border-top: 1px solid #e8e6dd;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.notification-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.notification-heading p {
+  margin: 0;
+}
+
+.notification-item small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.notification-item .community-link-button {
+  justify-self: start;
 }
 
 .comment-item > .community-link-button {
@@ -888,6 +1074,13 @@
 :root[data-theme='dark'] .profile-switcher,
 :root[data-theme='dark'] .feed-tabs {
   border-color: rgba(237, 242, 235, 0.14);
+}
+
+:root[data-theme='dark'] .submission-confirmation,
+:root[data-theme='dark'] .submission-status-panel {
+  border-color: #315044;
+  color: #d7e8dc;
+  background: #14392d;
 }
 
 @media (max-width: 900px) {

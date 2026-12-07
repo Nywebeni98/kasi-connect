@@ -58,9 +58,14 @@ function CommunityHub({ user, onSignIn, onNotice }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [body, setBody] = useState('')
+  const [postTitle, setPostTitle] = useState('')
+  const [postNeighbourhood, setPostNeighbourhood] = useState('')
   const [postCategory, setPostCategory] = useState('discussion')
   const [audience, setAudience] = useState('public')
   const [sharingConfirmed, setSharingConfirmed] = useState(false)
+  const [fileCaptions, setFileCaptions] = useState([])
+  const [submissionComplete, setSubmissionComplete] = useState(false)
+  const [mySubmissions, setMySubmissions] = useState([])
   const [files, setFiles] = useState([])
   const [commentDrafts, setCommentDrafts] = useState({})
   const [replyTo, setReplyTo] = useState('')
@@ -129,10 +134,11 @@ function CommunityHub({ user, onSignIn, onNotice }) {
         .from('community_posts')
         .select(`
           id, profile_id, owner_id, body, category, audience, created_at,
+          title, neighbourhood,
           author:community_profiles!community_posts_profile_id_fkey(id, owner_id, profile_type, display_name, username, bio, avatar_url, cover_url, visibility, city, suburb, province, interests, skills, metadata),
-          post_attachments(id, file_name, mime_type, size_bytes, storage_path),
+          post_attachments(id, file_name, mime_type, size_bytes, storage_path, caption),
           post_likes(id, profile_id),
-          post_comments(id, parent_id, profile_id, body, created_at, author:community_profiles!post_comments_profile_id_fkey(id, display_name, username, avatar_url))
+          post_comments(id, parent_id, profile_id, body, moderation_status, rejection_reason, created_at, author:community_profiles!post_comments_profile_id_fkey(id, display_name, username, avatar_url))
         `)
         .eq('status', 'published')
         .order('created_at', { ascending: false })
@@ -171,11 +177,35 @@ function CommunityHub({ user, onSignIn, onNotice }) {
     }
   }, [activeProfile, category, community, filter, viewedProfile])
 
+  const loadMySubmissions = useCallback(async () => {
+    if (!user) {
+      setMySubmissions([])
+      return
+    }
+
+    const { data, error: submissionError } = await supabase.from('community_posts')
+      .select('id, title, body, category, neighbourhood, moderation_status, rejection_reason, created_at')
+      .eq('owner_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(10)
+    if (submissionError) {
+      setError(`Could not load your submission statuses: ${submissionError.message}`)
+      return
+    }
+    setMySubmissions(data ?? [])
+  }, [user])
+
   useEffect(() => {
     let active = true
     Promise.resolve().then(() => active && loadProfiles())
     return () => { active = false }
   }, [loadProfiles])
+
+  useEffect(() => {
+    let active = true
+    Promise.resolve().then(() => active && loadMySubmissions())
+    return () => { active = false }
+  }, [loadMySubmissions])
 
   useEffect(() => {
     let active = true
@@ -295,14 +325,12 @@ function CommunityHub({ user, onSignIn, onNotice }) {
       }
       return true
     })
-    setFiles((current) => {
-      const combined = [...current, ...valid]
-      if (combined.length > 5) {
-        setError('You can attach up to five files to a post.')
-        return combined.slice(0, 5)
-      }
-      return combined
-    })
+    const remainingSlots = Math.max(0, 5 - files.length)
+    if (valid.length > remainingSlots) setError('You can attach up to five files to a post.')
+    const additions = valid.slice(0, remainingSlots)
+    setSubmissionComplete(false)
+    setFiles([...files, ...additions])
+    setFileCaptions((current) => [...current, ...additions.map(() => '')])
     setSharingConfirmed(false)
   }
 
@@ -322,10 +350,13 @@ function CommunityHub({ user, onSignIn, onNotice }) {
         id: postId,
         profile_id: activeProfile.id,
         owner_id: user.id,
+        title: postTitle.trim(),
+        neighbourhood: postNeighbourhood.trim() || activeProfile.suburb || activeProfile.city || '',
         body: body.trim(),
         category: postCategory,
         audience,
-        status: 'draft',
+        status: 'pending',
+        moderation_status: 'pending',
       })
       if (postError) throw postError
 
@@ -345,21 +376,20 @@ function CommunityHub({ user, onSignIn, onNotice }) {
           file_name: file.name,
           mime_type: file.type,
           size_bytes: file.size,
+          caption: fileCaptions[index]?.trim() ?? '',
         })
       }
       if (attachmentRows.length) {
         const { error: attachmentError } = await supabase.from('post_attachments').insert(attachmentRows)
         if (attachmentError) throw attachmentError
       }
-      const { error: publishError } = await supabase.from('community_posts')
-        .update({ status: 'published' })
-        .eq('id', postId)
-        .eq('owner_id', user.id)
-      if (publishError) throw publishError
+      setSubmissionComplete(true)
+      setPostTitle('')
       setBody('')
       setFiles([])
+      setFileCaptions([])
       setSharingConfirmed(false)
-      await loadFeed()
+      await Promise.all([loadFeed(), loadMySubmissions()])
     } catch (postError) {
       const cleanupMessages = []
       if (uploadedPaths.length) {
@@ -368,7 +398,7 @@ function CommunityHub({ user, onSignIn, onNotice }) {
       }
       const { error: deleteError } = await supabase.from('community_posts').delete().eq('id', postId).eq('owner_id', user.id)
       if (deleteError) cleanupMessages.push(`The incomplete draft could not be removed: ${deleteError.message}`)
-      setError(`Your post could not be published: ${postError.message}${cleanupMessages.length ? ` ${cleanupMessages.join(' ')}` : ''}`)
+      setError(`Your post could not be submitted: ${postError.message}${cleanupMessages.length ? ` ${cleanupMessages.join(' ')}` : ''}`)
     } finally {
       setBusy(false)
     }
@@ -400,6 +430,7 @@ function CommunityHub({ user, onSignIn, onNotice }) {
     else {
       setCommentDrafts((current) => ({ ...current, [key]: '' }))
       setReplyTo('')
+      onNotice('Your comment has been submitted and is waiting for administrator approval.')
       loadFeed()
     }
   }
@@ -453,7 +484,7 @@ function CommunityHub({ user, onSignIn, onNotice }) {
       const { error: storageError } = await supabase.storage.from('community-attachments').remove(paths)
       if (storageError) setError(`Post deleted, but some stored files could not be removed: ${storageError.message}`)
     }
-    loadFeed()
+    await Promise.all([loadFeed(), loadMySubmissions()])
   }
 
   async function editPost(post) {
@@ -464,7 +495,10 @@ function CommunityHub({ user, onSignIn, onNotice }) {
       .eq('id', post.id)
       .eq('owner_id', user.id)
     if (updateError) setError(`Could not update your post: ${updateError.message}`)
-    else loadFeed()
+    else {
+      onNotice('Your edited post is waiting for administrator approval before it appears again.')
+      await Promise.all([loadFeed(), loadMySubmissions()])
+    }
   }
 
   async function saveProfile(event) {
@@ -699,6 +733,15 @@ function CommunityHub({ user, onSignIn, onNotice }) {
         <div className="community-layout">
           <div className="community-main-column">
             {user && !viewedProfile && (
+              <>
+              {submissionComplete && (
+                <div className="submission-confirmation" role="status">
+                  <strong>Thank you for sharing with KASI Connect!</strong>
+                  <p>Your post has been successfully submitted and is awaiting administrator approval.</p>
+                  <p>Our team will review your submission before it appears publicly on the community feed.</p>
+                  <p>Please be patient. You will be notified once your post has been approved.</p>
+                </div>
+              )}
               <form className="post-composer" onSubmit={createPost}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files) }}>
@@ -708,13 +751,25 @@ function CommunityHub({ user, onSignIn, onNotice }) {
                     : <span className="community-avatar avatar-fallback">{activeProfile.display_name?.[0]?.toUpperCase() ?? 'K'}</span>}
                   <label htmlFor="community-post-body">What’s happening in your community?</label>
                 </div>
-                <textarea id="community-post-body" rows="3" maxLength="5000" value={body} onChange={(event) => setBody(event.target.value)} placeholder="Write something, ask a question or share an update…" />
+                <label className="post-title-field">
+                  Post title <span>(optional)</span>
+                  <input maxLength="120" value={postTitle} onChange={(event) => { setPostTitle(event.target.value); setSubmissionComplete(false) }} placeholder="Add a short title" />
+                </label>
+                <label className="post-title-field">
+                  Neighbourhood
+                  <input required maxLength="100" value={postNeighbourhood || activeProfile.suburb || activeProfile.city} onChange={(event) => setPostNeighbourhood(event.target.value)} placeholder="Where is this happening?" />
+                </label>
+                <textarea id="community-post-body" rows="3" maxLength="5000" value={body} onChange={(event) => { setBody(event.target.value); setSubmissionComplete(false) }} placeholder="Write something, ask a question or share an update…" />
                 {previews.length > 0 && (
                   <div className="attachment-preview-grid">
                     {previews.map(({ file, url }, index) => (
                       <div className="attachment-preview" key={`${file.name}-${index}`}>
                         {url ? <img src={url} alt={`Preview of ${file.name}`} /> : <div className="document-preview"><strong>{file.type === 'application/pdf' ? 'PDF' : file.type.startsWith('video/') ? 'VIDEO' : 'DOC'}</strong><span>{file.name}</span></div>}
-                        <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}>×</button>
+                        {file.type.startsWith('image/') && <input aria-label={`Caption for ${file.name}`} maxLength="200" value={fileCaptions[index] ?? ''} onChange={(event) => setFileCaptions((current) => current.map((caption, captionIndex) => captionIndex === index ? event.target.value : caption))} placeholder="Add a caption" />}
+                        <button type="button" aria-label={`Remove ${file.name}`} onClick={() => {
+                          setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
+                          setFileCaptions((current) => current.filter((_, captionIndex) => captionIndex !== index))
+                        }}>×</button>
                       </div>
                     ))}
                   </div>
@@ -722,7 +777,7 @@ function CommunityHub({ user, onSignIn, onNotice }) {
                 {files.length > 0 && (
                   <label className="attachment-consent">
                     <input type="checkbox" checked={sharingConfirmed} onChange={(event) => setSharingConfirmed(event.target.checked)} />
-                    I understand that people in the selected audience can view or download these attachments.
+                    I understand that people in the selected audience can view or download these attachments after approval.
                   </label>
                 )}
                 <div className="composer-controls">
@@ -755,8 +810,29 @@ function CommunityHub({ user, onSignIn, onNotice }) {
                     {busy ? 'Sharing…' : 'Share update'}
                   </button>
                 </div>
-                <p className="attachment-help">JPG, PNG, WebP, PDF, DOC, DOCX and MP4 · up to 5 files · 50 MB each. Attachments are shared only with your selected audience after you confirm.</p>
+                <p className="attachment-help">JPG, PNG, WebP, PDF, DOC, DOCX and MP4 · up to 5 files · 50 MB each. Posts and attachments stay private until an administrator approves them.</p>
               </form>
+              <section className="submission-status-panel" aria-labelledby="submission-status-title">
+                <div className="submission-status-heading">
+                  <h3 id="submission-status-title">Your submissions</h3>
+                  <button type="button" className="community-link-button" onClick={loadMySubmissions}>Refresh status</button>
+                </div>
+                {mySubmissions.length === 0
+                  ? <p>You have no community post submissions yet.</p>
+                  : mySubmissions.map((submission) => (
+                    <article className="submission-status-row" key={submission.id}>
+                      <div>
+                        <strong>{submission.title || submission.body.slice(0, 72) || 'Post with attachments'}</strong>
+                        <small>{new Date(submission.created_at).toLocaleString()} · {submission.neighbourhood || 'Neighbourhood not specified'}</small>
+                      </div>
+                      <span className={`moderation-status moderation-status-${submission.moderation_status}`}>
+                        {submission.moderation_status === 'pending' ? 'Pending Approval' : submission.moderation_status === 'approved' ? 'Approved' : 'Rejected'}
+                      </span>
+                      {submission.rejection_reason && <p className="submission-rejection-reason">{submission.rejection_reason}</p>}
+                    </article>
+                  ))}
+              </section>
+              </>
             )}
 
             {viewedProfile && (
@@ -830,11 +906,13 @@ function CommunityHub({ user, onSignIn, onNotice }) {
                     </button>
                     <span className="post-category-tag">{post.category.replace('_', ' ')}</span>
                   </div>
+                  {post.title && <h3 className="community-post-title">{post.title}</h3>}
+                  {post.neighbourhood && <p className="community-post-neighbourhood">{post.neighbourhood}</p>}
                   {post.body && <p className="post-body">{post.body}</p>}
                   {post.attachments?.length > 0 && (
                     <div className="post-attachments">
                       {post.attachments.map((attachment) => attachment.mime_type.startsWith('image/')
-                        ? <a href={attachment.url} target="_blank" rel="noreferrer" key={attachment.id}><img src={attachment.url} alt={attachment.file_name} loading="lazy" /></a>
+                        ? <a href={attachment.url} target="_blank" rel="noreferrer" key={attachment.id}><img src={attachment.url} alt={attachment.caption || attachment.file_name} loading="lazy" />{attachment.caption && <small>{attachment.caption}</small>}</a>
                         : attachment.mime_type.startsWith('video/')
                           ? <video key={attachment.id} controls preload="metadata" src={attachment.url}>{attachment.file_name}</video>
                           : <a className="document-card" href={attachment.url} target="_blank" rel="noreferrer" key={attachment.id}><strong>{attachment.mime_type === 'application/pdf' ? 'PDF document' : 'Document'}</strong><span>{attachment.file_name}</span><small>{formatSize(attachment.size_bytes)} · Open / download</small></a>)}
@@ -854,7 +932,9 @@ function CommunityHub({ user, onSignIn, onNotice }) {
                       {rootComments.map((comment) => (
                         <div className="comment-item" key={comment.id}>
                           <strong>{comment.author?.display_name ?? 'Community member'}</strong><span>{comment.body}</span>
-                          {comments.filter((reply) => reply.parent_id === comment.id).map((reply) => <div className="comment-reply" key={reply.id}><strong>{reply.author?.display_name ?? 'Community member'}</strong> {reply.body}</div>)}
+                          {comment.moderation_status !== 'approved' && <span className={`moderation-status moderation-status-${comment.moderation_status}`}>{comment.moderation_status === 'pending' ? 'Pending Approval' : 'Rejected'}</span>}
+                          {comment.rejection_reason && <small className="submission-rejection-reason">{comment.rejection_reason}</small>}
+                          {comments.filter((reply) => reply.parent_id === comment.id).map((reply) => <div className="comment-reply" key={reply.id}><strong>{reply.author?.display_name ?? 'Community member'}</strong> {reply.body} {reply.moderation_status !== 'approved' && <span className={`moderation-status moderation-status-${reply.moderation_status}`}>{reply.moderation_status === 'pending' ? 'Pending Approval' : 'Rejected'}</span>}</div>)}
                           {user && <button type="button" className="community-link-button" onClick={() => setReplyTo(replyTo === comment.id ? '' : comment.id)}>Reply</button>}
                           {replyTo === comment.id && (
                             <form className="comment-form" onSubmit={(event) => { event.preventDefault(); addComment(post, comment.id) }}>
@@ -1201,24 +1281,57 @@ function CommunityAnnouncements({ user }) {
 
 function NotificationSummary({ userId }) {
   const [count, setCount] = useState(null)
+  const [notifications, setNotifications] = useState([])
   const [message, setMessage] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
   useEffect(() => {
     let active = true
     supabase.from('community_notifications')
-      .select('id, event_type, created_at', { count: 'exact' })
+      .select('id, event_type, message, created_at', { count: 'exact' })
       .eq('recipient_id', userId)
       .is('read_at', null)
       .order('created_at', { ascending: false })
       .limit(5)
-      .then(({ data, error }) => {
+      .then(({ data, error, count: unreadCount }) => {
         if (!active) return
         if (error) setMessage(error.message)
-        else setCount(data?.length ?? 0)
+        else {
+          setNotifications(data ?? [])
+          setCount(unreadCount ?? data?.length ?? 0)
+        }
       })
     return () => { active = false }
-  }, [userId])
+  }, [refreshKey, userId])
+
+  async function markRead(notification) {
+    const { error: updateError } = await supabase.from('community_notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', notification.id)
+      .eq('recipient_id', userId)
+    if (updateError) {
+      setMessage(updateError.message)
+      return
+    }
+    setNotifications((current) => current.filter((item) => item.id !== notification.id))
+    setCount((current) => Math.max(0, (current ?? 1) - 1))
+  }
+
   if (message) return <p className="notification-error">Notifications unavailable: {message}</p>
-  return <p>{count === null ? 'Loading notifications…' : count ? `${count} recent interaction${count === 1 ? '' : 's'} to check` : 'You’re all caught up.'}</p>
+  return (
+    <div className="notification-summary">
+      <div className="notification-heading">
+        <p>{count === null ? 'Loading notifications…' : count ? `${count} unread notification${count === 1 ? '' : 's'}` : 'You’re all caught up.'}</p>
+        <button type="button" className="community-link-button" onClick={() => setRefreshKey((current) => current + 1)}>Refresh</button>
+      </div>
+      {notifications.map((notification) => (
+        <div className="notification-item" key={notification.id}>
+          <span>{notification.message || notification.event_type.replace(/_/g, ' ')}</span>
+          <small>{new Date(notification.created_at).toLocaleString()}</small>
+          <button type="button" className="community-link-button" onClick={() => markRead(notification)}>Mark read</button>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export default CommunityHub

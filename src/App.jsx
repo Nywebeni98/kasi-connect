@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import CommunityHub from './Community'
 import BusinessDirectory, { BusinessPortfolio } from './BusinessDirectory'
+import AdminDashboard from './AdminDashboard'
 import './App.css'
 
 const categories = [
@@ -190,7 +191,9 @@ function ListingCard({ listing }) {
 
 function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
   const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [message, setMessage] = useState('')
+  const [messageType, setMessageType] = useState('error')
   const [busy, setBusy] = useState(false)
 
   async function handleGoogleSignIn() {
@@ -201,6 +204,7 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
 
     setBusy(true)
     setMessage('')
+    setMessageType('error')
 
     try {
       await requestGoogleOAuthRedirect()
@@ -219,20 +223,33 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
 
     setBusy(true)
     setMessage('')
+    setMessageType('error')
 
     try {
       if (mode === 'signup') {
+        if (form.password !== confirmPassword) throw new Error('The passwords do not match.')
         const { data, error } = await supabase.auth.signUp({
           email: form.email,
           password: form.password,
-          options: { data: { full_name: form.name } },
+          options: {
+            data: { full_name: form.name },
+            emailRedirectTo: `${window.location.origin}/auth/confirm`,
+          },
         })
         if (error) throw error
         if (data.session) {
           onSuccess(data.session.user)
         } else {
+          setMessageType('success')
           setMessage('Check your email to confirm your account, then sign in.')
         }
+      } else if (mode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(form.email, {
+          redirectTo: `${window.location.origin}/auth/reset-password`,
+        })
+        if (error) throw error
+        setMessageType('success')
+        setMessage('If an account exists for that email, a secure password reset link is on its way.')
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: form.email,
@@ -257,17 +274,22 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
           <Icon name="close" />
         </button>
         <span className="eyebrow">WELCOME TO KASICONNECT</span>
-        <h2 id="auth-title">{mode === 'signup' ? 'Join your community' : 'Good to see you again'}</h2>
+        <h2 id="auth-title">
+          {mode === 'signup' ? 'Join your community' : mode === 'forgot' ? 'Reset your password' : 'Good to see you again'}
+        </h2>
         <p className="dialog-intro">
-          {mode === 'signup' ? 'Create an account to connect with your neighbourhood.' : 'Sign in to manage your KasiConnect account.'}
+          {mode === 'signup'
+            ? 'Create an account to connect with your neighbourhood.'
+            : mode === 'forgot'
+              ? 'Enter your email and we’ll send a secure reset link.'
+              : 'Sign in to manage your KasiConnect account.'}
         </p>
-        {/* The dialog offers Google OAuth as an alternative to the email/password form below. */}
         {!isSupabaseConfigured && (
           <p className="form-message" role="status">
             Sign-in is not configured on this site yet. Add the Supabase URL and public key in Netlify, then redeploy.
           </p>
         )}
-        <button className="google-auth-button" type="button" onClick={handleGoogleSignIn} disabled={busy}>
+        {mode !== 'forgot' && <button className="google-auth-button" type="button" onClick={handleGoogleSignIn} disabled={busy}>
           <svg className="google-auth-icon" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.73 9.5 24 9.5Z" />
             <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.92c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.4 38.05 46.98 31.95 46.98 24.55Z" />
@@ -275,8 +297,8 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.73-6c-2.14 1.44-4.89 2.3-8.17 2.3-6.27 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
           </svg>
           {busy ? 'Connecting to Google…' : 'Continue with Google'}
-        </button>
-        <div className="auth-divider"><span>or continue with email</span></div>
+        </button>}
+        {mode !== 'forgot' && <div className="auth-divider"><span>or continue with email</span></div>}
         <form className="dialog-form" onSubmit={handleSubmit}>
           {mode === 'signup' && (
             <label>
@@ -299,7 +321,7 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
               onChange={(event) => setForm({ ...form, email: event.target.value })}
             />
           </label>
-          <label>
+          {mode !== 'forgot' && <label>
             Password
             <input
               type="password"
@@ -309,20 +331,284 @@ function AuthDialog({ mode, onClose, onModeChange, onSuccess }) {
               value={form.password}
               onChange={(event) => setForm({ ...form, password: event.target.value })}
             />
-          </label>
-          {message && <p className="form-message" role="status">{message}</p>}
+          </label>}
+          {mode === 'signup' && (
+            <label>
+              Confirm password
+              <input
+                type="password"
+                autoComplete="new-password"
+                minLength="8"
+                required
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+              />
+            </label>
+          )}
+          {mode === 'signin' && (
+            <button className="auth-inline-link" type="button" onClick={() => {
+              setMessage('')
+              onModeChange('forgot')
+            }}>
+              Forgot password?
+            </button>
+          )}
+          {message && <p className={`form-message ${messageType === 'success' ? 'form-message-success' : ''}`} role="status">{message}</p>}
           <button className="button button-primary button-wide" type="submit" disabled={busy || !isSupabaseConfigured}>
-            {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
+            {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : 'Sign in'}
           </button>
         </form>
         <p className="dialog-switch">
-          {mode === 'signup' ? 'Already have an account?' : 'New to KasiConnect?'}{' '}
-          <button type="button" onClick={() => onModeChange(mode === 'signup' ? 'signin' : 'signup')}>
-            {mode === 'signup' ? 'Sign in' : 'Create an account'}
+          {mode === 'forgot' ? 'Remembered your password?' : mode === 'signup' ? 'Already have an account?' : 'New to KasiConnect?'}{' '}
+          <button type="button" onClick={() => {
+            setMessage('')
+            setMessageType('error')
+            onModeChange(mode === 'signup' || mode === 'forgot' ? 'signin' : 'signup')
+          }}>
+            {mode === 'forgot' || mode === 'signup' ? 'Sign in' : 'Create an account'}
           </button>
         </p>
       </section>
     </div>
+  )
+}
+
+function AuthPage({ page, user, authReady, authEvent, theme }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [name, setName] = useState('')
+  const [message, setMessage] = useState('')
+  const [messageType, setMessageType] = useState('error')
+  const [busy, setBusy] = useState(false)
+  const pageTitles = {
+    'sign-in': 'Sign in to your account',
+    'sign-up': 'Join your community',
+    'forgot-password': 'Reset your password',
+    'reset-password': 'Choose a new password',
+    confirm: 'Confirm your email',
+    'password-updated': 'Password successfully changed',
+  }
+
+  function navigate(path) {
+    window.location.assign(path)
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (!isSupabaseConfigured || !supabase) {
+      setMessage('Authentication is not configured on this site. Please contact the site administrator.')
+      return
+    }
+
+    setBusy(true)
+    setMessage('')
+    setMessageType('error')
+
+    try {
+      if (page === 'sign-up') {
+        if (password !== confirmPassword) throw new Error('The passwords do not match.')
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { full_name: name },
+            emailRedirectTo: `${window.location.origin}/auth/confirm`,
+          },
+        })
+        if (error) throw error
+        if (data.session) {
+          navigate('/')
+          return
+        }
+        setMessageType('success')
+        setMessage('Your account was created. Check your email for the confirmation link before signing in.')
+      } else if (page === 'sign-in') {
+        const { error } = await supabase.auth.signInWithPassword({ email, password })
+        if (error) throw error
+        navigate('/')
+        return
+      } else if (page === 'forgot-password') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/auth/reset-password`,
+        })
+        if (error) throw error
+        setMessageType('success')
+        setMessage('If an account exists for that email, a secure password reset link is on its way.')
+      } else if (page === 'reset-password') {
+        if (password !== confirmPassword) throw new Error('The passwords do not match.')
+        const { error } = await supabase.auth.updateUser({ password })
+        if (error) throw error
+        navigate('/auth/password-updated')
+      }
+    } catch (error) {
+      setMessageType('error')
+      setMessage(error.message || 'We could not complete that request. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const isRecovery = page === 'reset-password'
+  const isConfirmation = page === 'confirm'
+  const showRecoveryForm = isRecovery && Boolean(user) &&
+    (authEvent === 'PASSWORD_RECOVERY' || authEvent === 'INITIAL_SESSION' || authReady)
+  const callbackError = new URLSearchParams(
+    `${window.location.search.replace(/^\?/, '')}&${window.location.hash.replace(/^#/, '')}`,
+  ).get('error_description')
+
+  return (
+    <main className="auth-page" data-theme={theme}>
+      <a className="brand auth-page-brand" href="/" aria-label="KasiConnect home">
+        <BrandLogo theme={theme} />
+        <span className="brand-word">Kasi<span>Connect</span></span>
+      </a>
+      <section className="auth-page-card" aria-labelledby="auth-page-title">
+        <span className="eyebrow">KASICONNECT ACCOUNT</span>
+        <h1 id="auth-page-title">{pageTitles[page] || 'KasiConnect account'}</h1>
+        <p className="dialog-intro">
+          {page === 'sign-up' && 'Create an account to connect with your neighbourhood.'}
+          {page === 'sign-in' && 'Sign in to manage your KasiConnect account.'}
+          {page === 'forgot-password' && 'Enter your email and we’ll send a secure reset link.'}
+          {isRecovery && 'Choose a strong new password for your account.'}
+          {isConfirmation && 'KasiConnect will return you here after processing your secure email link.'}
+          {page === 'password-updated' && 'Your new password is ready to use.'}
+        </p>
+
+        {!isSupabaseConfigured && <p className="form-message" role="alert">Authentication is not configured on this site.</p>}
+        {callbackError && <p className="form-message" role="alert">{callbackError}</p>}
+
+        {page === 'confirm' && (
+          <div className="auth-page-state" role="status">
+            {!authReady
+              ? <p>Verifying your email link…</p>
+              : authEvent === 'SIGNED_IN' && user
+                ? <p>Your email has been confirmed. You can now continue to KasiConnect.</p>
+                : <p>If you opened a valid confirmation link, your email has been processed. You can sign in to continue.</p>}
+            <a className="button button-primary button-wide" href="/auth/sign-in">Continue to sign in</a>
+          </div>
+        )}
+
+        {page === 'password-updated' && (
+          <div className="auth-page-state" role="status">
+            <p>Your password was updated securely. Sign in with your new password.</p>
+            <a className="button button-primary button-wide" href="/auth/sign-in">Sign in</a>
+          </div>
+        )}
+
+        {isRecovery && !showRecoveryForm && (
+          <div className="auth-page-state" role="status">
+            {!authReady
+              ? <p>Checking your secure reset link…</p>
+              : <p>This reset link is invalid, expired, or already used. Request a new one to continue.</p>}
+            {authReady && <a className="button button-primary button-wide" href="/auth/forgot-password">Request a new link</a>}
+          </div>
+        )}
+
+        {['sign-in', 'sign-up', 'forgot-password'].includes(page) && (
+          <>
+            {page !== 'forgot-password' && (
+              <>
+                <button className="google-auth-button" type="button" disabled={busy || !isSupabaseConfigured} onClick={async () => {
+                  setBusy(true)
+                  setMessage('')
+                  try {
+                    await requestGoogleOAuthRedirect()
+                  } catch (error) {
+                    setMessage(error.message || 'Google sign-in could not be started. Please try again.')
+                    setBusy(false)
+                  }
+                }}>
+                  Continue with Google
+                </button>
+                <div className="auth-divider"><span>or continue with email</span></div>
+              </>
+            )}
+            <form className="dialog-form" onSubmit={handleSubmit}>
+              {page === 'sign-up' && (
+                <label>
+                  Your name
+                  <input autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} />
+                </label>
+              )}
+              <label>
+                Email address
+                <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+              </label>
+              {page !== 'forgot-password' && (
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    autoComplete={page === 'sign-in' ? 'current-password' : 'new-password'}
+                    minLength="8"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </label>
+              )}
+              {page === 'sign-up' && (
+                <label>
+                  Confirm password
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength="8"
+                    required
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                  />
+                </label>
+              )}
+              {page === 'sign-in' && <a className="auth-inline-link" href="/auth/forgot-password">Forgot password?</a>}
+              {message && <p className={`form-message ${messageType === 'success' ? 'form-message-success' : ''}`} role="status">{message}</p>}
+              <button className="button button-primary button-wide" type="submit" disabled={busy || !isSupabaseConfigured}>
+                {busy ? 'Please wait…' : page === 'sign-up' ? 'Create account' : page === 'forgot-password' ? 'Send reset link' : 'Sign in'}
+              </button>
+            </form>
+            <p className="dialog-switch">
+              {page === 'forgot-password' ? 'Remembered your password?' : page === 'sign-up' ? 'Already have an account?' : 'New to KasiConnect?'}{' '}
+              <a href={page === 'sign-up' ? '/auth/sign-in' : '/auth/sign-up'}>
+                {page === 'forgot-password' || page === 'sign-up' ? 'Sign in' : 'Create an account'}
+              </a>
+            </p>
+          </>
+        )}
+
+        {showRecoveryForm && (
+          <form className="dialog-form" onSubmit={handleSubmit}>
+            <label>
+              New password
+              <input
+                type="password"
+                autoComplete="new-password"
+                minLength="8"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            <label>
+              Confirm new password
+              <input
+                type="password"
+                autoComplete="new-password"
+                minLength="8"
+                required
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+              />
+            </label>
+            {message && <p className={`form-message ${messageType === 'success' ? 'form-message-success' : ''}`} role="alert">{message}</p>}
+            <button className="button button-primary button-wide" type="submit" disabled={busy || !isSupabaseConfigured}>
+              {busy ? 'Updating password…' : 'Save new password'}
+            </button>
+          </form>
+        )}
+      </section>
+      <a className="auth-page-back" href="/">Back to KasiConnect</a>
+    </main>
   )
 }
 
@@ -420,6 +706,8 @@ function ListingDialog({ user, onClose, onCreated }) {
 
 function App() {
   const [user, setUser] = useState(null)
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured)
+  const [authEvent, setAuthEvent] = useState(null)
   const [authMode, setAuthMode] = useState(null)
   const [showListingDialog, setShowListingDialog] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -441,13 +729,17 @@ function App() {
     supabase.auth.getSession().then(({ data, error }) => {
       if (error) {
         setNotice(`Could not restore your sign-in: ${error.message}`)
+        setAuthReady(true)
         return
       }
       setUser(data.session?.user ?? null)
+      setAuthReady(true)
     })
 
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      setAuthEvent(event)
       setUser(session?.user ?? null)
+      setAuthReady(true)
     })
     return () => data.subscription.unsubscribe()
   }, [])
@@ -523,6 +815,24 @@ function App() {
   }
 
   const portfolioRoute = window.location.pathname.match(/^\/businesses\/([^/]+)\/?$/)
+  const adminRoute = window.location.pathname.match(/^\/admin\/?$/)
+  const authRoute = window.location.pathname.match(/^\/auth\/(sign-in|sign-up|forgot-password|reset-password|confirm|password-updated)\/?$/)
+  if (adminRoute) {
+    return <AdminDashboard user={user} authReady={authReady} onSignOut={signOut} />
+  }
+
+  if (authRoute) {
+    return (
+      <AuthPage
+        page={authRoute[1]}
+        user={user}
+        authReady={authReady}
+        authEvent={authEvent}
+        theme={theme}
+      />
+    )
+  }
+
   if (portfolioRoute) {
     return <BusinessPortfolio slug={portfolioRoute[1]} theme={theme} />
   }
@@ -814,6 +1124,7 @@ function App() {
           <StoreButton platform="ios" href={appStoreUrl} preferred={device.preferredStore === 'ios'} />
         </div>
         <a href="#top" className="back-to-top">Back to top ↑</a>
+        <a href="/admin" className="back-to-top">Admin login</a>
         <span className="footer-copy">© KasiConnect</span>
       </footer>
 
