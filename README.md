@@ -46,7 +46,7 @@ KasiConnect supplies its own branded sign-in, registration, forgot-password, res
 - `/auth/confirm`
 - `/auth/reset-password`
 - `/auth/password-updated`
-- `/admin` (administrator-only sign-in and moderation dashboard)
+- `/admin` (administrator-only sign-in and control centre)
 
 In **Supabase → Authentication → URL Configuration**:
 
@@ -99,15 +99,16 @@ The public browser API cannot reveal the SMTP password or reliably establish whe
    - `supabase/migrations/202612060001_business_directory_and_portfolios.sql`
    - `supabase/migrations/202612070001_community_post_comment_moderation.sql`
    - `supabase/migrations/202612070002_admin_password_only.sql`
+   - `supabase/migrations/202612070003_admin_dashboard_metrics.sql`
 
-   If the first three migrations are already installed, apply `202612070001_community_post_comment_moderation.sql` followed by `202612070002_admin_password_only.sql`. If the moderation migration is already installed, apply only the new admin-auth migration.
+   If the first three migrations are already installed, apply `202612070001_community_post_comment_moderation.sql`, `202612070002_admin_password_only.sql`, then `202612070003_admin_dashboard_metrics.sql`, in that order. If the admin-auth migration is already installed, apply only `202612070003_admin_dashboard_metrics.sql`. Check the live database before applying anything; do not rerun migrations that are already installed.
 
    The second migration adds personal and additional profiles, follows, posts, private attachments, likes, threaded comments, saves, blocks, reports, notifications, business verification requests, announcements, and a private CV document bucket. It creates the profile-image and private-attachment Storage buckets and applies row-level security. Existing accounts receive a personal community profile when the migration runs; new accounts receive one automatically.
 
    The business directory migration adds an RLS-protected curated business table and seeds the featured businesses without replacing existing rows. The supplied flyer portfolio pages also have local profile details so they remain available if the migration is not applied yet; additional Supabase-managed profiles use unique slugs, and approved marketplace business listings can open an ID-based portfolio page. Do not rerun SQL manually if the migration has already been applied.
 5. In **Authentication → URL Configuration**, set the local site URL to `http://localhost:5173` while developing. Configure your deployed URL before launch.
 
-   The community moderation migration preserves existing published posts, makes new posts and comments pending by default, keeps attachments private until approval, and adds moderation history and in-app decision notifications. The admin-auth migration makes the shared database authorization helper require the trusted admin role and a password authentication claim while rejecting OAuth claims. Apply each missing migration in order before using the approval dashboard. To authorize an administrator, merge `role: "admin"` into the intended Auth user's existing `app_metadata` using trusted Supabase user-management controls or a server-side Admin API; preserve other App Metadata fields and never put this role in user-editable metadata, profiles, or frontend code. After assigning the role, have the administrator sign out and back in to refresh the claim. Admins sign in at `/admin`; Google OAuth remains available to residents, but OAuth sessions cannot access admin tools or admin RLS operations. Ordinary visitors can browse without an account and must sign in to post or comment.
+   The community moderation migration preserves existing published posts, makes new posts and comments pending by default, keeps attachments private until approval, and adds moderation history and in-app decision notifications. The admin-auth migration makes the shared database authorization helper require the trusted admin role and a password authentication claim while rejecting OAuth claims. The dashboard-metrics migration adds a read-only, administrator-checked RPC for accurate counts; it creates no tables and returns no resident details. Apply each missing migration in order before using the approval dashboard. To authorize an administrator, merge `role: "admin"` into the intended Auth user's existing `app_metadata` using trusted Supabase user-management controls or a server-side Admin API; preserve other App Metadata fields and never put this role in user-editable metadata, profiles, or frontend code. After assigning the role, have the administrator sign out and back in to refresh the claim. Admins sign in at `/admin`; Google OAuth remains available to residents, but OAuth sessions cannot access admin tools or admin RLS operations. Ordinary visitors can browse without an account and must sign in to post or comment.
 
 The Project URL and publishable/anon key are intended for browser use. Row Level Security is enabled by the migration. **Never put a Supabase service-role/secret key, database password or PostgreSQL connection string in this React app or any `VITE_` variable.** Vite exposes `VITE_` values to every browser user.
 
@@ -146,6 +147,7 @@ The current app uses Supabase directly as its backend; there is no separate API 
 - Community posts support public, follower-only and private audiences; image previews and JPG/PNG/WebP, PDF, DOC/DOCX and MP4 attachments are supported (five files, 50 MB each). Attachment sharing requires an explicit confirmation, and stored attachments use a private bucket with audience-aware access policies.
 - Community interactions include follow/unfollow, likes, comments and replies, link sharing, saved posts, blocking, reporting and interaction notifications. Report review is restricted to sessions with the trusted Supabase `app_metadata.role = "admin"` claim.
 - Community posts and comments enter a pending moderation queue. Admins can review submissions at `/admin`; pending posts and their attachments are not publicly visible. Residents see their post status and receive approval/rejection notifications.
+- The administrator control centre includes a responsive navy sidebar, real dashboard counts, pending post/comment review, approved/rejected post lists, and recorded moderation activity. The file manager, direct post authoring, business/content management, resident management, events, and broader reports still require later implementation and live-schema verification; those sections are visibly marked as not yet available rather than showing fabricated data.
 - Administrators with that trusted claim can review reports, remove posts, suspend all community profiles for a reported account, process business verification requests and publish/remove public community announcements. Community suspension prevents new community posting and uploads but does not revoke the Supabase sign-in session.
 - Responsive collapsible navigation, device-aware app-store section, and persisted light/dark mode.
 

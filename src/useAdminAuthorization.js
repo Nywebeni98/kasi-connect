@@ -6,13 +6,13 @@ function getErrorMessage(error) {
   return typeof error?.message === 'string' ? error.message : String(error)
 }
 
-export function useAdminAuthorization(user) {
+export function useAdminAuthorization(user, enabled = user?.app_metadata?.role === 'admin') {
   const [verification, setVerification] = useState(null)
 
   useEffect(() => {
     let active = true
 
-    if (!user || user.app_metadata?.role !== 'admin') return undefined
+    if (!user || !enabled) return undefined
 
     Promise.resolve()
       .then(() => {
@@ -38,10 +38,10 @@ export function useAdminAuthorization(user) {
       })
 
     return () => { active = false }
-  }, [user])
+  }, [user, enabled])
 
   if (!user) return { status: 'signed-out', error: '' }
-  if (user.app_metadata?.role !== 'admin') return { status: 'role-required', error: '' }
+  if (!enabled) return { status: 'role-required', error: '' }
   if (verification?.user !== user) return { status: 'checking', error: '' }
   return verification
 }
